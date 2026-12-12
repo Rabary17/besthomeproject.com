@@ -8,6 +8,7 @@
 //   node scripts/seo/run-pipeline.js --seo 1 --actu 2 [--dry-run] [--push]
 //
 // --dry-run : génère les fichiers mais ne commit/push rien (par défaut : commit, pas de push)
+// --sans-traduction : ne traduit pas les nouveaux articles (EN/IT/DE/ES, voir scripts/i18n/traduire.js)
 // --push    : pousse aussi sur origin (nécessite que la boucle planifiée soit validée manuellement d'abord)
 // --delai-min / --delai-max : minutes entre deux publications (défaut 5-15) — les articles
 //   d'un même run sont commités/poussés un par un, décalés dans le temps, jamais tous d'un coup.
@@ -27,6 +28,7 @@ const { findImage } = require("./image-client");
 const unicite = require("../images/unicite");
 const { voixPour } = require("../generation/voix-auteurs");
 const { choisirParmi, entier } = require("../generation/variation");
+const { traduireArticles } = require("../i18n/traduire");
 
 const ROOT = path.join(__dirname, "..", "..");
 const POSTS_DIR = path.join(ROOT, "content", "posts");
@@ -449,7 +451,18 @@ async function main() {
       const delaiMax = val("--delai-max", 15);
       for (let i = 0; i < rapport.articles.length; i++) {
         const a = rapport.articles[i];
-        execSync(`git add "${a.fichier}"`, { cwd: ROOT });
+        // Versions EN / IT / DE / ES de l'article (lib/i18n.ts), publiées dans
+        // le même commit : elles apparaissent sur l'accueil de chaque langue.
+        // Une traduction ratée ne bloque jamais la publication du français.
+        const fichiersArticle = [a.fichier];
+        if (!args.includes("--sans-traduction")) {
+          console.log(`Traduction (EN, IT, DE, ES) : ${a.slug}`);
+          a.traductions = await traduireArticles([a.slug]);
+          for (const t of a.traductions.filter((t) => t.ok)) {
+            fichiersArticle.push(path.join(ROOT, "content", "i18n", t.lang, `${t.slug}.md`));
+          }
+        }
+        execSync(`git add ${fichiersArticle.map((f) => `"${f}"`).join(" ")}`, { cwd: ROOT });
         const message = `feat(contenu): article autopilote (${a.type}) — ${a.titre}\n\nCo-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>`;
         execSync(`git commit -m ${JSON.stringify(message)}`, { cwd: ROOT });
         a.commit = execSync("git rev-parse HEAD", { cwd: ROOT }).toString().trim();

@@ -15,6 +15,15 @@ import BrandMark from "@/components/BrandMark";
 import ArticleCard from "@/components/ArticleCard";
 import JsonLd from "@/components/JsonLd";
 import { AuthorAvatar } from "@/components/AuthorBox";
+import type { Metadata } from "next";
+
+// hreflang : l'accueil français et ses équivalents étrangers (lib/i18n.ts).
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+    languages: { fr: "/", en: "/en/", it: "/it/", de: "/de/", es: "/es/", "x-default": "/" },
+  },
+};
 
 // Accueil de Best Home Project — sur la charte de app/globals.css (tokens,
 // Bricolage Grotesque + Inter, vert forêt + point orange du logo). Aucune

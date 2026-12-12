@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Inter } from "next/font/google";
+import { bricolage, inter } from "@/lib/fonts";
 import {
   SITE_NAME,
   SITE_URL,
@@ -12,26 +12,10 @@ import {
 import JsonLd from "@/components/JsonLd";
 import { homepageSchema } from "@/lib/schema";
 import { SECTIONS, sectionUrl } from "@/lib/categories";
-import "./globals.css";
+import "../globals.css";
+import LanguageSwitcher from "@/components/i18n/LanguageSwitcher";
 
-// next/font : auto-hébergé au build (aucune requête vers
-// fonts.googleapis.com au chargement, pas de flash de police), et injecte
-// --font-display/--font-body comme variables CSS sur <html> — consommées
-// telles quelles dans app/globals.css. Poids repris de l'identité livrée
-// (Bricolage Grotesque 600/700 pour les titres, Inter 400/500/600 pour le
-// texte courant).
-const bricolage = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["600", "700"],
-  variable: "--font-display",
-  display: "swap",
-});
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-body",
-  display: "swap",
-});
+// Polices : lib/fonts.ts (partagées avec les versions étrangères).
 
 // Menu principal = les étapes du parcours + les kits (réorientation du
 // 2026-10-07, voir VISION.md et lib/categories.ts). « Équipements &
@@ -106,6 +90,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               ))}
               <a href="/kits/">Kits</a>
             </nav>
+            <LanguageSwitcher current="fr" />
           </div>
         </header>
 

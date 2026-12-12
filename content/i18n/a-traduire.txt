@@ -1,0 +1,17 @@
+# Articles français à traduire en EN / IT / DE / ES (un slug par ligne).
+# Lu par .github/workflows/traductions.yml à chaque push : les articles déjà
+# traduits sont ignorés, on peut donc laisser la liste telle quelle.
+#
+# Lot de lancement (2026-12-12) : les 10 pages les plus vues dans la Search
+# Console (sept.–déc. 2026). « aides-achat-construction » écarté : aides
+# publiques françaises, sans intérêt pour un lecteur étranger.
+construire-sa-maison-guide-de-a-a-z
+plans-de-maison-guide-complet
+reception-reserves
+maison-connectee-equipements
+choisir-constructeur-maison
+comparer-devis-construction
+electricite-plomberie-neuf
+isolation-re2020-maison
+peinture-sols-finitions
+suivre-chantier-maison

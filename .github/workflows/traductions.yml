@@ -1,0 +1,89 @@
+# Traductions EN / IT / DE / ES des articles (voir lib/i18n.ts et
+# scripts/i18n/traduire.js).
+#
+# Les nouveaux articles de l'autopilote sont traduits par l'autopilote
+# lui-même (scripts/seo/run-pipeline.js). Ce workflow-ci rattrape le reste :
+#   - la liste content/i18n/a-traduire.txt (lot de lancement, ajouts manuels) ;
+#   - tout article français publié depuis le lancement des langues qui n'a
+#     pas encore ses 4 traductions (article ajouté à la main, échec ponctuel).
+# Il tourne à chaque push sur main qui touche les articles ou la liste, chaque
+# jour à 07:41 UTC (après l'autopilote), et à la demande (onglet Actions).
+# Les articles déjà traduits sont ignorés : relancer ne coûte rien.
+#
+# Secret requis : CLAUDE_CODE_OAUTH_TOKEN (le même que l'autopilote —
+# abonnement Claude, jamais ANTHROPIC_API_KEY).
+
+name: Traductions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "content/posts/**"
+      - "content/i18n/a-traduire.txt"
+  schedule:
+    - cron: "41 7 * * *"
+  workflow_dispatch:
+    inputs:
+      slugs:
+        description: "Slugs français à (re)traduire, séparés par des virgules (vide = liste + manquants)"
+        default: ""
+      force:
+        description: "Retraduire même si la traduction existe"
+        type: boolean
+        default: false
+
+concurrency:
+  group: contenu-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  traduire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Installer la CLI Claude Code (auth par abonnement, pas l'API)
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Traduire
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -n "${{ github.event.inputs.slugs }}" ]; then
+            node scripts/i18n/traduire.js --slugs "${{ github.event.inputs.slugs }}" ${{ github.event.inputs.force == 'true' && '--force' || '' }} || true
+          else
+            node scripts/i18n/traduire.js --fichier content/i18n/a-traduire.txt --manquants --depuis 2026-12-12 --max 6 || true
+          fi
+
+      - name: Vérifier le build
+        run: npx next build
+
+      - name: Publier
+        run: |
+          git config user.name "traductions[bot]"
+          git config user.email "traductions@besthomeproject.com"
+          git add content/i18n
+          if git diff --cached --quiet; then
+            echo "Rien de nouveau."
+            exit 0
+          fi
+          N=$(git diff --cached --name-only --diff-filter=A -- content/i18n | grep -c '\.md$' || true)
+          git commit -q -m "feat(i18n): ${N} traduction(s) EN/IT/DE/ES"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main

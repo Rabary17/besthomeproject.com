@@ -1,6 +1,8 @@
 import { getAllPosts } from "@/lib/posts";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { SECTIONS, sectionUrl } from "@/lib/categories";
+import { LANGS, LANG_META } from "@/lib/i18n";
+import { getTranslatedPosts } from "@/lib/translations";
 
 // Fichier llms.txt : résumé lisible par les moteurs de réponse IA (convention
 // llmstxt.org). Généré au build à partir des articles publiés, donc toujours à jour.
@@ -22,6 +24,16 @@ export function GET(): Response {
     "",
     ...getAllPosts().map((p) => `- [${p.seoTitle ?? p.title}](${SITE_URL}/${p.slug}/): ${p.description}`),
     "",
+    ...LANGS.flatMap((lang) => {
+      const traduits = getTranslatedPosts(lang);
+      if (traduits.length === 0) return [];
+      return [
+        `## Articles (${LANG_META[lang].name})`,
+        "",
+        ...traduits.map((p) => `- [${p.seoTitle ?? p.title}](${SITE_URL}${p.url}): ${p.description}`),
+        "",
+      ];
+    }),
     "## Pages utiles",
     "",
     `- [Kits pratiques](${SITE_URL}/kits/): modèles à remplir pour chaque étape du projet`,

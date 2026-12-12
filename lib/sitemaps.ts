@@ -14,6 +14,8 @@
 import { getAllPosts } from "@/lib/posts";
 import { AUTHORS, authorUrl, resolveAuthor } from "@/lib/authors";
 import { SITE_URL } from "@/lib/site";
+import { LANGS } from "@/lib/i18n";
+import { getTranslatedPosts } from "@/lib/translations";
 
 export interface SitemapEntry {
   url: string;
@@ -32,16 +34,26 @@ export const SITEMAPS = [
 ] as const;
 
 export function postEntries(): SitemapEntry[] {
-  return getAllPosts().map((post) => ({
+  const francais = getAllPosts().map((post) => ({
     url: `${SITE_URL}/${post.slug}/`,
     lastModified: post.updated ?? post.date,
   }));
+  // Traductions (EN / IT / DE / ES — voir lib/translations.ts).
+  const traductions = LANGS.flatMap((lang) =>
+    getTranslatedPosts(lang).map((post) => ({ url: `${SITE_URL}${post.url}`, lastModified: post.updated ?? post.date }))
+  );
+  return [...francais, ...traductions];
 }
 
 export function pageEntries(): SitemapEntry[] {
-  return ["/", "/parcours/", "/kits/", "/a-propos/", "/methodologie/", "/faq/", "/contact/"].map((path) => ({
+  const pages = ["/", "/parcours/", "/kits/", "/a-propos/", "/methodologie/", "/faq/", "/contact/"].map((path) => ({
     url: `${SITE_URL}${path}`,
   }));
+  // Accueils des versions étrangères (seulement si elles ont des articles).
+  const accueils = LANGS.filter((lang) => getTranslatedPosts(lang).length > 0).map((lang) => ({
+    url: `${SITE_URL}/${lang}/`,
+  }));
+  return [...pages, ...accueils];
 }
 
 export function authorEntries(): SitemapEntry[] {
