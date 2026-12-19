@@ -1,11 +1,12 @@
 // Sélectionne des sujets d'article SEO (hors actu) à partir de volumes de recherche réels
-// DataForSEO, en excluant ce qui est déjà couvert par un article publié.
+// (Haloscan en priorité, recherche longue traîne ; DataForSEO en repli), en excluant ce qui est déjà couvert par un article publié.
 // Usage : node scripts/seo/select-keyword-topics.js [--n 3]
 const fs = require("fs");
 const path = require("path");
 const { keywordsForKeywords } = require("./dataforseo-client");
 const { searchAnalyticsQuery } = require("./gsc-client");
 const { doublonDe, titresRecents } = require("./anti-doublon");
+const longueTraine = require("./recherche-longue-traine");
 
 const POSTS_DIR = path.join(__dirname, "..", "..", "content", "posts");
 
@@ -116,6 +117,31 @@ async function selectionnerSujetsSeo({ n = 3, volumeMin = 100, volumeMax = VOLUM
   const textesExistants = motsClesExistants();
   const tousLesTitres = titresRecents({ jours: 3650 });
   const sujets = [];
+  // 1) Haloscan d'abord : recherche longue traîne (questions + variantes) sur quelques
+  //    thèmes par run, en rotation jour après jour pour couvrir tout le site sans
+  //    vider les crédits. Sans clé ou solde trop bas : repli sur DataForSEO ci-dessous.
+  const halo = await longueTraine.pret();
+  if (halo.ok) {
+    const themes = Object.entries(GRAINES_PAR_THEME);
+    const depart = Math.floor(Date.now() / 86400000) % themes.length;
+    const nbThemes = Math.min(themes.length, Math.max(2, n));
+    for (let i = 0; i < nbThemes; i++) {
+      const [theme, graines] = themes[(depart + i) % themes.length];
+      try {
+        for (const c of await longueTraine.candidatsLongueTraine(graines)) {
+          if (dejaCouvert(c.keyword, textesExistants)) continue;
+          if (doublonDe(c.keyword, tousLesTitres)) continue;
+          sujets.push({ theme, keyword: c.keyword, volume: c.volume, competition: c.competition ?? "LOW", question: c.question, source: "haloscan" });
+        }
+      } catch (err) {
+        console.error(`Erreur Haloscan pour le thème ${theme} : ${err.message}`);
+      }
+    }
+    console.log(`Haloscan : ${sujets.length} sujet(s) longue traîne candidat(s) (solde ${halo.solde ?? "?"} crédits)`);
+  } else {
+    console.log(`Haloscan non utilisé (${halo.raison}) : repli sur DataForSEO.`);
+  }
+  // 2) DataForSEO en complément si Haloscan n'a pas donné assez de sujets.
   for (const [theme, graines] of Object.entries(GRAINES_PAR_THEME)) {
     if (sujets.length >= n * 3) break; // marge pour filtrer ensuite
     try {
