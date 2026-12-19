@@ -4,6 +4,8 @@
 const fs = require("fs");
 const path = require("path");
 const { keywordsForKeywords } = require("./dataforseo-client");
+const { searchAnalyticsQuery } = require("./gsc-client");
+const { doublonDe, titresRecents } = require("./anti-doublon");
 
 const POSTS_DIR = path.join(__dirname, "..", "..", "content", "posts");
 
@@ -64,8 +66,55 @@ function estLongueTraine(motCle) {
   return motCle.trim().split(/\s+/).length >= 3;
 }
 
+// --- Sujets tirés de Search Console -----------------------------------------
+// Décision du 2026-12-19 : partir d'abord des requêtes pour lesquelles Google
+// montre déjà le site (impressions réelles) mais sans page qui y réponde
+// vraiment, plutôt que des seules suggestions DataForSEO. Garde-fous : requête
+// d'au moins 3 mots, hors nom du site, pas déjà couverte, pas proche d'un titre
+// existant (une page par vraie question, jamais une page par variante de requête),
+// et un seul sujet de ce type par run.
+const GSC_SITE_URL = process.env.GSC_SITE_URL || "sc-domain:besthomeproject.com";
+const RE_MARQUE = /best ?home|besthome|home ?projects?/i;
+const IMPRESSIONS_MIN = 5;
+
+function categorieDeLaPage(url) {
+  const slug = String(url).replace(/\/+$/, "").split("/").pop();
+  const fichier = path.join(POSTS_DIR, `${slug}.md`);
+  if (!fs.existsSync(fichier)) return null;
+  const m = fs.readFileSync(fichier, "utf8").slice(0, 1500).match(/^category:\s*"?([^"\n]+)"?/m);
+  return m ? m[1].trim() : null;
+}
+
+async function sujetsDepuisSearchConsole({ max = 1, textesExistants = motsClesExistants() } = {}) {
+  const jour = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
+  const res = await searchAnalyticsQuery(GSC_SITE_URL, {
+    startDate: jour(92),
+    endDate: jour(3),
+    dimensions: ["query", "page"],
+    rowLimit: 1000,
+  });
+  const tousLesTitres = titresRecents({ jours: 3650 });
+  const sujets = [];
+  const vus = new Set();
+  const lignes = (res.rows || []).sort((a, b) => b.impressions - a.impressions);
+  for (const r of lignes) {
+    const [requete, page] = r.keys;
+    if (vus.has(requete)) continue;
+    vus.add(requete);
+    if (r.impressions < IMPRESSIONS_MIN || r.position <= 8) continue; // déjà bien placé : ne pas se concurrencer
+    if (RE_MARQUE.test(requete) || !estLongueTraine(requete)) continue;
+    if (dejaCouvert(requete, textesExistants) || doublonDe(requete, tousLesTitres)) continue;
+    const theme = categorieDeLaPage(page);
+    if (!theme || !GRAINES_PAR_THEME[theme]) continue;
+    sujets.push({ theme, keyword: requete, volume: Math.round(r.impressions), source: "search-console", position: Math.round(r.position), question: estQuestion(requete) });
+    if (sujets.length >= max) break;
+  }
+  return sujets;
+}
+
 async function selectionnerSujetsSeo({ n = 3, volumeMin = 100, volumeMax = VOLUME_MAX } = {}) {
   const textesExistants = motsClesExistants();
+  const tousLesTitres = titresRecents({ jours: 3650 });
   const sujets = [];
   for (const [theme, graines] of Object.entries(GRAINES_PAR_THEME)) {
     if (sujets.length >= n * 3) break; // marge pour filtrer ensuite
@@ -75,6 +124,7 @@ async function selectionnerSujetsSeo({ n = 3, volumeMin = 100, volumeMax = VOLUM
         if (!r.search_volume || r.search_volume < volumeMin || r.search_volume > volumeMax) continue;
         if (!estLongueTraine(r.keyword)) continue;
         if (dejaCouvert(r.keyword, textesExistants)) continue;
+        if (doublonDe(r.keyword, tousLesTitres)) continue;
         sujets.push({ theme, keyword: r.keyword, volume: r.search_volume, cpc: r.cpc, competition: r.competition });
       }
     } catch (err) {
@@ -96,6 +146,17 @@ async function selectionnerSujetsSeo({ n = 3, volumeMin = 100, volumeMax = VOLUM
   );
   const parTheme = new Map();
   const selection = [];
+  // D'abord un sujet issu de Search Console (s'il y en a un), puis DataForSEO.
+  // Ne fait jamais échouer la sélection : sans accès GSC, on continue comme avant.
+  try {
+    for (const s of await sujetsDepuisSearchConsole({ max: 1, textesExistants })) {
+      console.log(`Sujet Search Console : "${s.keyword}" (${s.volume} impressions, position ${s.position})`);
+      parTheme.set(s.theme, true);
+      selection.push(s);
+    }
+  } catch (err) {
+    console.error(`Search Console indisponible pour la sélection SEO : ${err.message}`);
+  }
   for (const s of sujets) {
     if (selection.length >= n) break;
     if (!parTheme.has(s.theme)) {

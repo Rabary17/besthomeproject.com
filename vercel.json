@@ -12,6 +12,26 @@
       "permanent": true
     },
     {
+      "source": "/que-change-la-baisse-du-budget-maprimerenov-2027-pour-une-renovation-globale",
+      "destination": "/que-change-la-baisse-du-budget-de-maprimerenov-en-2027/",
+      "permanent": true
+    },
+    {
+      "source": "/que-change-la-baisse-du-budget-maprimerenov-2027-pour-une-renovation-globale/",
+      "destination": "/que-change-la-baisse-du-budget-de-maprimerenov-en-2027/",
+      "permanent": true
+    },
+    {
+      "source": "/que-change-le-budget-2027-de-maprimerenov-pour-la-renovation-des-maisons",
+      "destination": "/que-change-la-baisse-du-budget-de-maprimerenov-en-2027/",
+      "permanent": true
+    },
+    {
+      "source": "/que-change-le-budget-2027-de-maprimerenov-pour-la-renovation-des-maisons/",
+      "destination": "/que-change-la-baisse-du-budget-de-maprimerenov-en-2027/",
+      "permanent": true
+    },
+    {
       "source": "/:path(.*)",
       "has": [
         {
